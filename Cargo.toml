@@ -1,0 +1,33 @@
+[package]
+name = "pc-advisor"
+version = "4.0.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/prateekdelhi/pc-upgrade-advisor"
+rust-version = "1.95"
+description = "Live temperatures and load, load tests, health checks and upgrade advice for a PC"
+
+[dependencies]
+flate2 = "1"
+libloading = "0.8"
+regex = "1"
+rusqlite = { version = "0.40", features = ["bundled"] }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+sha2 = "0.10"
+tar = { version = "0.4", default-features = false }
+ureq = { version = "2", features = ["native-certs", "proxy-from-env"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+eframe = { version = "0.38", default-features = false, features = ["glow", "x11", "wayland", "links", "clipboard", "accesskit"] }
+
+[dev-dependencies]
+tiny_http = "0.12"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.60", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Wdk_Graphics_Direct3D", "Win32_System_Com", "Win32_System_Console", "Win32_System_EventLog", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_LibraryLoader", "Win32_System_Performance", "Win32_System_Power", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_Devices_DeviceAndDriverInstallation", "Win32_Devices_Properties", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+
+[profile.release]
+lto = "thin"
+strip = true
