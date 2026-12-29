@@ -21,6 +21,7 @@ const HELP: &str = "PC Upgrade Advisor
   pc-advisor --load KIND [SEC]   load test: cpu, heat, cores, memory, gpu, vram, power
   pc-advisor --speed             measure processor, memory, drive and graphics
   pc-advisor --report            print all hardware details
+  pc-advisor --board [NAME]      show what this motherboard, or any other, supports
   pc-advisor --scan [FILE]       save a scan (default scan.json) to open on another PC
 
 Settings (environment variables): DB_PATH, PART_TYPES";
@@ -55,6 +56,18 @@ fn command(args: &[String]) -> Result<(), String> {
             println!("{}\n", health::headline(&r.checks).1);
             for c in &r.checks { println!("[{:>7}] {:<11} {}: {}{}", c.state.id(), c.part, c.name, c.value, if c.advice.is_empty() { String::new() } else { format!("\n{:22}{}", "", c.advice) }); }
             for x in &r.ratings { println!("{:<11} {} ({:.0} of 100)  {}", x.part, x.word, x.points, x.facts.join("; ")); }
+        }
+        "--board" => {
+            let c = open_core(hw::sensors::Monitor::start(|| {}))?;
+            let id = c.scan().map_err(|e| e.to_string())?;
+            let v = c.board(id, &args[1..].join(" ")).map_err(|e| e.to_string())?;
+            let _ = c.delete_scan(id);
+            let t = |v: &serde_json::Value| v.as_str().unwrap_or("").to_string();
+            println!("{} ({}, socket {})", t(&v["name"]), v["chipset"].as_str().unwrap_or("chipset not known"), v["socket"].as_str().unwrap_or("not known"));
+            for g in v["gens"].as_array().into_iter().flatten() { println!("  {}: {}", t(&g["name"]), t(&g["text"])); }
+            for (k, name) in [("ram", "Memory"), ("drives", "Drives"), ("cards", "Graphics"), ("rest", "Other")] { println!("{name}"); for r in v[k].as_array().into_iter().flatten() { println!("  {}: {}{}", t(&r[0]), t(&r[1]), if t(&r[2]).is_empty() { String::new() } else { format!(" ({})", t(&r[2])) }); } }
+            for x in v["tips"].as_array().into_iter().flatten() { println!("* {}", t(x)); }
+            println!("Processors"); for x in v["cpus"].as_array().into_iter().flatten() { println!("  [{}] {}{}", t(&x["state"]), t(&x["name"]), if x["yours"] == true { "  <- yours" } else { "" }); }
         }
         "--load" => {
             let Some(kind) = args.get(1).and_then(|k| load::Kind::from_id(k)) else { return Err("Name a test: cpu, heat, cores, memory, gpu, vram or power".into()) };

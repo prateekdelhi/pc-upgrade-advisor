@@ -29,8 +29,15 @@ By hand, if step 2 fails: get the archive from https://github.com/namazso/PawnIO
 | Health check | Temperatures, heat slowdowns, drive self-check and wear, bad sectors, free space, memory setup, graphics connection and driver age, faulty devices, battery wear, network speed, and 30 days of hardware errors, blue screens and sudden shutdowns from the system log |
 | Performance | Measured speed of processor, memory, drive and graphics, rated from Slow to High-end, compared with earlier measurements |
 | Hardware | All details: CPU, caches, mainboard, memory, SPD, graphics, storage, system |
+| Motherboard | What your board takes: processors, memory (type, slots, largest size, speed), drives, graphics slot, overclocking, cooler. Look up any other board or chipset by name |
 | Upgrade | Best parts for the money. Never changes your platform. Green fits, amber needs a check, red does not fit |
 | Parts | Add, edit or import parts with full specifications and prices |
+
+## Motherboard support
+- Works for the desktop chipsets Intel H61 to Z890 and AMD A320 to X870E.
+- Facts come first from the exact board in the parts catalogue (after **Parts > Import parts**), then from what the board reports, then from its chipset. Values marked **typical for** a chipset can differ on your board.
+- If a processor needs a newer BIOS than yours, the page says from which month. These months are approximate.
+- Always compare with the maker's own support list before you buy. The page has a link that searches for it.
 
 ## Load tests
 | Test | Finds |
@@ -69,7 +76,7 @@ New part types without changing code: put `part-types.json` in the `data` folder
 ```
 
 ## Command line
-`pc-advisor --help` lists all: `--check`, `--live`, `--load cpu 300`, `--speed`, `--report`, `--scan`.
+`pc-advisor --help` lists all: `--check`, `--live`, `--load cpu 300`, `--speed`, `--report`, `--scan`, `--board [NAME]`.
 
 ## Build from source
 Install [Rust](https://rustup.rs) 1.95 or newer (Windows: also the Visual Studio C++ build tools). Then `cargo test` and `cargo build --release`. The finished program is in `target/release`.
@@ -79,6 +86,7 @@ Install [Rust](https://rustup.rs) 1.95 or newer (Windows: also the Visual Studio
 | Sensors | `src/hw/sensors.rs`, `win.rs`, `linux.rs`, `nvml.rs` |
 | Load tests | `src/load.rs`, `src/gpu_worker.rs` |
 | Health rules and ratings | `src/health.rs` |
+| Chipsets | `CHIPS` in `src/advisor/boards.rs`, one line per family |
 | Fit rules | `RULES` in `src/advisor/compat.rs` |
 | Window | `src/ui/` |
 | Start prices and parts | `assets/prices-inr.csv`, `assets/seed.csv` |

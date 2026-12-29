@@ -1,5 +1,5 @@
 //! Compatibility rules. Each rule compares two or more places in the PC; add one to RULES to add a check.
-use super::{catalog::{Catalog, Part}, names::*, pc::Pc};
+use super::{boards::{self, Fit}, catalog::{Catalog, Part}, names::*, pc::Pc};
 use crate::{models::*, re};
 use serde_json::{Value, json};
 use std::{collections::HashMap, rc::Rc};
@@ -38,6 +38,10 @@ pub fn current(pc: &Pc) -> Build {
     // Without a catalogue match, the processor and memory in the PC still reveal the socket and memory type
     let mut board = bs.clone();
     for (k, v) in [("socket", if bs.t("socket").is_empty() { cs.get("socket").cloned().unwrap_or_default() } else { json!(bs.t("socket")) }), ("ramType", if pc.ram_type.is_empty() { json!(bs.t("ramType")) } else { json!(pc.ram_type) }), ("ramSlots", json!(pc.slots)), ("platform", json!(pc.platform)), ("ramForm", form.clone())] { board.insert(k.into(), v); }
+    if !pc.mobile && board.t("chipset").is_empty() && let Some(c) = boards::chipset_of(&pc.scan) {
+        if let Some((k, _)) = boards::find(&c) && board.some("maxRamGB").is_none() { board.insert("maxRamGB".into(), jnum((k.max_gb / k.slots * pc.slots.unwrap_or(k.slots)).min(k.max_gb))); }
+        board.insert("chipset".into(), json!(c));
+    }
     let mut gpu = pc.gpu.specs().clone();
     if pc.gpu.integrated { gpu.insert("kind".into(), json!("integrated")); }
     let mut parts: HashMap<String, Rc<Slot>> = [
@@ -50,18 +54,6 @@ pub fn current(pc: &Pc) -> Build {
 }
 /// Processor + graphics + 100 W for the rest, with 25% headroom, rounded up to 50 W.
 pub fn watts_needed(cpu: f64, gpu: f64) -> f64 { ((cpu + gpu + 100.0) * 1.25 / 50.0).ceil() * 50.0 }
-
-/// Which generations an Intel chipset runs. The socket alone is not enough: LGA1151 and LGA1200 were split.
-pub fn chipset_gens(chipset: &str) -> Option<&'static [i32]> {
-    let c = clean(chipset);
-    let m = re!(r"\b([bhzqwx])(\d{3})").captures(&c).or_else(|| re!(r"\b([bhzqwx])(\d\d)\b").captures(&c))?;
-    let n = &m[2];
-    if re!("^(6[1578]|7[57])$").is_match(n) { return Some(&[2, 3]); }
-    if re!("^(1[1-7]|2[57])0$").is_match(n) { return Some(&[6, 7]); }
-    if re!("^3[1-9][05]$").is_match(n) { return Some(&[8, 9]); }
-    if re!("^4[1-9]0$").is_match(n) { return Some(if n == "410" || n == "460" { &[10] } else { &[10, 11] }); }
-    re!("^5[1-9]0$").is_match(n).then_some(&[10, 11])
-}
 
 type Rule = fn(&Build, &str) -> Option<Check>;
 /// The rule runs when one of its places is being judged.
@@ -78,10 +70,10 @@ fn socket_and_generation(b: &Build, _: &str) -> Option<Check> {
     if c.specs.t("form") == "laptop" { return Some(fail("This is a laptop processor. It is soldered, not socketed.")); }
     if cs.is_empty() || ms.is_empty() { return Some(warn("Socket is not known, so the fit cannot be confirmed.")); }
     if cs != ms { return Some(fail(format!("Socket {cs} processor does not fit the {ms} socket on {}.", m.its("motherboard")))); }
-    let (info, chipset, board) = (parse_cpu(&c.key), m.specs.t("chipset"), m.specs.t("platform"));
+    let (chipset, board) = (m.specs.t("chipset"), m.specs.t("platform"));
     let platform = Some(c.specs.t("platform")).filter(|p| !p.is_empty()).or_else(|| platform_of(&c.key).map(|p| p.0)).unwrap_or("");
-    if let Some(i) = info.filter(|i| i.fam == "i") && let Some(g) = chipset_gens(chipset) {
-        return Some(if g.contains(&i.gen_) { ok(format!("Socket {cs} and the {chipset} chipset match. A BIOS update may be needed.")) } else { fail(format!("Same socket, but {chipset} boards do not run {}th gen processors.", i.gen_)) });
+    if let Some((k, name)) = boards::find(chipset) && let Some(f) = boards::runs(k, &c.key) {
+        return Some(match f { Fit::Yes => ok(format!("Socket {cs} and the {name} chipset match.")), Fit::Bios(_) => ok(format!("Socket {cs} and the {name} chipset match. A BIOS update may be needed.")), Fit::Maybe => warn(format!("Only some {name} boards run this processor. Check the maker's list.")), Fit::No => fail(format!("Same socket, but {name} boards do not run {}.", c.name)) });
     }
     if !board.is_empty() && platform.contains('(') { return Some(if board == platform { ok(format!("Same platform ({platform}).")) } else { fail(format!("Same socket name, but a different generation: {platform} against {board}.")) }); }
     if board.is_empty() && re!("LGA(1151|1155|1200)$").is_match(&cs) { return Some(warn(format!("Socket {cs} matches, but check the board's processor list: this socket changed between generations."))); }

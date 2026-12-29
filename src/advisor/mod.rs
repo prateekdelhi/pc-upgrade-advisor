@@ -1,4 +1,5 @@
 pub mod advise;
+pub mod boards;
 pub mod builder;
 pub mod catalog;
 pub mod compat;

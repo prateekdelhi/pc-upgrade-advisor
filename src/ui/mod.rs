@@ -1,4 +1,5 @@
 //! The window: navigation on the left, live values on top, one page below.
+mod board;
 mod hardware;
 mod kit;
 mod load;
@@ -32,8 +33,8 @@ impl<T: Send + 'static> Later<T> {
 pub fn text<T>(r: Res<T>) -> Result<T, String> { r.map_err(|e| e.to_string()) }
 
 #[derive(Clone, Copy, PartialEq)]
-enum Page { Overview, Monitor, Load, Health, Speed, Hardware, Upgrade, Parts, Settings }
-const PAGES: [(Page, &str); 9] = [(Page::Overview, "Overview"), (Page::Monitor, "Live monitor"), (Page::Load, "Load test"), (Page::Health, "Health check"), (Page::Speed, "Performance"), (Page::Hardware, "Hardware"), (Page::Upgrade, "Upgrade"), (Page::Parts, "Parts"), (Page::Settings, "Settings")];
+enum Page { Overview, Monitor, Load, Health, Speed, Hardware, Board, Upgrade, Parts, Settings }
+const PAGES: [(Page, &str); 10] = [(Page::Overview, "Overview"), (Page::Monitor, "Live monitor"), (Page::Load, "Load test"), (Page::Health, "Health check"), (Page::Speed, "Performance"), (Page::Hardware, "Hardware"), (Page::Board, "Motherboard"), (Page::Upgrade, "Upgrade"), (Page::Parts, "Parts"), (Page::Settings, "Settings")];
 
 #[derive(Clone)]
 pub struct Prefs { pub theme: String, pub fahrenheit: bool, pub stop_at: f64 }
@@ -45,7 +46,7 @@ impl Common {
     pub fn answer<T>(&mut self, ui: &Ui, r: Result<T, String>) -> Option<T> { match r { Ok(v) => Some(v), Err(e) => { self.say(ui, e, true); None } } }
     pub fn save_prefs(&self) { let _ = self.core.db.set("window", &json!({"theme": self.prefs.theme, "fahrenheit": self.prefs.fahrenheit, "stopAt": self.prefs.stop_at})); }
 }
-struct App { c: Common, page: Page, first: bool, monitor: monitor::Page, load: load::Page, hardware: hardware::Page, upgrade: upgrade::Page, parts: parts::Page, settings: settings::Page }
+struct App { c: Common, page: Page, first: bool, monitor: monitor::Page, load: load::Page, hardware: hardware::Page, board: board::Page, upgrade: upgrade::Page, parts: parts::Page, settings: settings::Page }
 
 pub fn run() -> Result<(), String> {
     let o = eframe::NativeOptions { viewport: egui::ViewportBuilder::default().with_inner_size([1240.0, 820.0]).with_min_inner_size([760.0, 520.0]).with_title("PC Upgrade Advisor").with_app_id("pc-advisor").with_icon(icon()), ..Default::default() };
@@ -58,7 +59,7 @@ pub fn run() -> Result<(), String> {
         let prefs = Prefs { theme: p["theme"].as_str().unwrap_or("system").into(), fahrenheit: p["fahrenheit"] == true, stop_at: p["stopAt"].as_f64().unwrap_or(100.0) };
         theme(&cc.egui_ctx, &prefs.theme);
         let start = std::env::var("PAGE").ok().and_then(|n| PAGES.iter().find(|p| p.1 == n)).map_or(Page::Overview, |p| p.0);
-        Ok(Box::new(App { c: Common { core, prefs, results: Default::default(), toast: None, now: Default::default(), go: None, scan: None, scans: Default::default(), refresh: 0 }, page: start, first: true, monitor: Default::default(), load: Default::default(), hardware: Default::default(), upgrade: Default::default(), parts: Default::default(), settings: Default::default() }))
+        Ok(Box::new(App { c: Common { core, prefs, results: Default::default(), toast: None, now: Default::default(), go: None, scan: None, scans: Default::default(), refresh: 0 }, page: start, first: true, monitor: Default::default(), load: Default::default(), hardware: Default::default(), board: Default::default(), upgrade: Default::default(), parts: Default::default(), settings: Default::default() }))
     })).map_err(|e| format!("The window could not open: {e}"))
 }
 pub fn theme(ctx: &egui::Context, t: &str) { ctx.set_theme(match t { "dark" => egui::ThemePreference::Dark, "light" => egui::ThemePreference::Light, _ => egui::ThemePreference::System }); }
@@ -142,7 +143,7 @@ impl eframe::App for App {
                     ui.set_max_width(ui.available_width().min(1180.0));
                     match self.page {
                         Page::Overview => pages::overview(ui, &mut self.c), Page::Monitor => self.monitor.show(ui, &mut self.c), Page::Load => self.load.show(ui, &mut self.c), Page::Health => pages::health(ui, &mut self.c), Page::Speed => pages::speed(ui, &mut self.c),
-                        Page::Hardware => self.hardware.show(ui, &mut self.c), Page::Upgrade => self.upgrade.show(ui, &mut self.c), Page::Parts => self.parts.show(ui, &mut self.c), Page::Settings => self.settings.show(ui, &mut self.c),
+                        Page::Hardware => self.hardware.show(ui, &mut self.c), Page::Board => self.board.show(ui, &mut self.c), Page::Upgrade => self.upgrade.show(ui, &mut self.c), Page::Parts => self.parts.show(ui, &mut self.c), Page::Settings => self.settings.show(ui, &mut self.c),
                     }
                 });
             });

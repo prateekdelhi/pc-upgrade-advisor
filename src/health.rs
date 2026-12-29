@@ -19,7 +19,7 @@ pub struct Facts<'a> {
 struct Out(Vec<Check>);
 impl Out { fn add(&mut self, part: &'static str, name: &str, state: State, value: impl Into<String>, advice: &str) { self.0.push(Check { part, name: name.into(), state, value: value.into(), advice: advice.into() }); } }
 /// Year and month from the many ways makers write a date
-fn months(d: &str) -> Option<u32> {
+pub fn months(d: &str) -> Option<u32> {
     if let Some(c) = crate::re!(r"(\d{4})[-/.](\d{1,2})").captures(d) { return Some(c[1].parse::<u32>().ok()? * 100 + c[2].parse::<u32>().ok()?); }
     let c = crate::re!(r"(\d{1,2})[-/.]\d{1,2}[-/.](\d{4})").captures(d)?;
     Some(c[2].parse::<u32>().ok()? * 100 + c[1].parse::<u32>().ok()?)

@@ -1,5 +1,5 @@
 //! Everything the window can ask for. Slow work is meant to be called from a background thread.
-use crate::{advisor::{advise::advise, builder::{self, BUILD_CATEGORIES}, catalog::{Catalog, Part}, detail, imports::{IMPORTERS, Imports, cell}, pc, performance::{PROFILES, Profile, disk_factor}, prices::{Prices, price_json}, scans}, bench, db::Db, health, hw::{self, Snapshot, data_folder, nvml, sensors::Monitor}, load::{Kind, Plan, Tester}, models::*};
+use crate::{advisor::{advise::advise, boards, builder::{self, BUILD_CATEGORIES}, catalog::{Catalog, Part}, detail, imports::{IMPORTERS, Imports, cell}, pc, performance::{PROFILES, Profile, disk_factor}, prices::{Prices, price_json}, scans}, bench, db::Db, health, hw::{self, Snapshot, data_folder, nvml, sensors::Monitor}, load::{Kind, Plan, Tester}, models::*};
 use serde_json::{Value, json};
 use std::{collections::HashMap, path::PathBuf, sync::{Arc, Mutex, atomic::{AtomicBool, Ordering::Relaxed}}};
 
@@ -160,6 +160,12 @@ impl Core {
     pub fn browse(&self, id: i64, profile: &str, category: &str, picks: &[i64], q: &builder::Query) -> Res<Value> {
         if !BUILD_CATEGORIES.contains(&category) { return bad("Unknown part type"); }
         builder::browse(&self.cat, &Prices::new(&self.db), &self.pc(id)?, self.profile(profile)?, category, &builder::chosen(&self.cat, picks)?, q)
+    }
+
+    /// What the motherboard of a scan takes, or any board or chipset by name
+    pub fn board(&self, id: i64, other: &str) -> Res<Value> {
+        let prices = Prices::new(&self.db);
+        if other.trim().is_empty() { boards::support(&self.cat, &prices, &boards::Target::Mine(&self.pc(id)?)) } else { boards::support(&self.cat, &prices, &boards::Target::Other(other)) }
     }
 
     // ---- parts ----

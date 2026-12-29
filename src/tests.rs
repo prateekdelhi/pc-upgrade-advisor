@@ -234,3 +234,24 @@ fn uploaded_pages_are_cut_to_the_known_shape() {
     assert_eq!(c["hw"], json!({"tabs": [{"id": "cpu", "label": "L", "sections": [{"title": "T", "rows": [["a", "{\"x\":1}", "3"]]}], "notes": []}], "access": "", "machine": "5"}));
 }
 
+#[test]
+fn motherboard_support() {
+    let c = core();
+    let id = c.store(&i5()).unwrap();
+    let v = c.board(id, "").unwrap();
+    assert_eq!((v["chipset"].as_str(), v["socket"].as_str(), v["gens"].as_array().unwrap().len()), (Some("Intel H410"), Some("LGA1200"), 1));
+    let cpu = |v: &Value, n: &str| v["cpus"].as_array().unwrap().iter().find(|x| x["name"].as_str().unwrap().ends_with(n)).map(|x| (x["state"].as_str().unwrap().to_string(), x["yours"] == true));
+    assert_eq!((cpu(&v, "i5-10400"), cpu(&v, "i5-11400"), cpu(&v, "Ryzen 5 3600")), (Some(("ok".into(), true)), Some(("bad".into(), false)), None));
+    let row = |v: &Value, k: &str, l: &str| v[k].as_array().unwrap().iter().find(|r| r[0] == l).map(|r| r[1].as_str().unwrap().to_string()).unwrap_or_default();
+    assert_eq!((row(&v, "ram", "Slots").as_str(), row(&v, "ram", "Most memory").as_str()), ("2, 1 in use, 1 free", "64 GB, up to 32 GB per stick"));
+    assert!(v["tips"][0].as_str().unwrap().contains("add one more 8 GB DDR4 stick") && !v["kits"].as_array().unwrap().is_empty() && v["kits"].as_array().unwrap().iter().all(|k| k["name"].as_str().unwrap().contains("DDR4") && !k["name"].as_str().unwrap().contains("laptop")));
+    // The builder now knows the limit from the chipset
+    let r = c.browse(id, "gaming", "ram", &[], &query("ok", "DDR4")).unwrap();
+    assert!(r["total"].as_i64().unwrap() > 0);
+    let b = c.board(id, "b550 tomahawk").unwrap();
+    assert_eq!((b["socket"].as_str(), cpu(&b, "Ryzen 5 2600").map(|x| x.0), cpu(&b, "Ryzen 5 3600").map(|x| x.0)), (Some("AM4"), Some("bad".into()), Some("ok".into())));
+    assert!(c.board(id, "xyz").is_err());
+    let mut lap = i5(); lap["laptop"] = json!(true);
+    let l = c.board(c.store(&lap).unwrap(), "").unwrap();
+    assert!(l["mobile"] == true && l["cpus"].as_array().unwrap().is_empty());
+}
